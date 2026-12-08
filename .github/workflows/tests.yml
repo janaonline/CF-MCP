@@ -1,0 +1,34 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cityfinance-mcp:ci .
+      - name: Image refuses to serve publicly without access control
+        run: |
+          set +e
+          out=$(docker run --rm -e MCP_TRANSPORT=streamable-http -e MCP_HOST=0.0.0.0 cityfinance-mcp:ci 2>&1)
+          code=$?
+          echo "$out"
+          test $code -ne 0 && echo "$out" | grep -q "Refusing to serve"

@@ -140,6 +140,24 @@ PDF links still need S3 read access.
      developer mode → Connectors; claude.ai: Settings → Connectors → Add custom
      connector). The data API's PDF links must also be reachable by users.
 
+### Docker
+
+`docker-compose.yml` runs both services from one image:
+
+```bash
+cp .env.example .env      # Mongo, S3, MCP_DATA_API_KEY, MCP_AUTH_TOKENS / MCP_ALLOWED_IPS
+docker compose up -d --build
+```
+
+- The data API is reachable only inside the compose network, with `/docs` off.
+- The MCP server listens on `127.0.0.1:8765` for an HTTPS reverse proxy on the same
+  host (nginx, Caddy or a cloud load balancer); point the proxy at `/mcp`.
+- `MONGO_URI` must name a host the containers can reach, not `localhost`.
+- No `.env` is baked into the image; settings are read at run time.
+
+CI (`.github/workflows/tests.yml`) runs the tests and builds the image on every push
+to `main` and on pull requests.
+
 ### Access control (HTTP mode)
 
 `server.py` wraps the HTTP endpoint in an access guard ([mcp_auth.py](mcp_auth.py)).
@@ -182,6 +200,7 @@ They run against in-memory data, with no Mongo or S3.
 | `CF_MONGO_URI`, `CF_MONGO_DB` | data API | `MONGO_URI`, `cityfinance` (locally `perfect_dev-25-06-03`) |
 | `CITYFINANCE_ULB_PAGE_URL` | data API | empty; e.g. `https://cityfinance.in/<path>/{slug}` (also `{code}`, `{ulb_id}`) |
 | `MCP_DATA_API_KEY` | both | empty (no key) |
+| `DATA_API_DOCS` | data API | `1`; `0` hides `/docs`, `/redoc`, `/openapi.json` |
 | `CITYFINANCE_DATA_API_URL` | MCP | `http://localhost:8000` |
 | `MCP_TRANSPORT`, `MCP_HOST`, `MCP_PORT` | MCP | `stdio`, `127.0.0.1`, `8765` |
 | `MCP_AUTH_TOKENS`, `MCP_ALLOWED_IPS` | MCP (HTTP) | empty, empty (required on a non-loopback host) |

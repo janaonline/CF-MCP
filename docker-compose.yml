@@ -1,0 +1,45 @@
+# CityFinance MCP: data API + MCP server (streamable-http).
+#
+#   cp .env.example .env    # fill in Mongo, S3, MCP_DATA_API_KEY and access control
+#   docker compose up -d --build
+#
+# The data API is reachable only inside this compose network. The MCP server is
+# published on 127.0.0.1:8765 for an HTTPS reverse proxy (nginx, Caddy, a cloud
+# load balancer) on the same host; expose only the proxy. MONGO_URI in .env must
+# point at a host the container can reach (not "localhost").
+#
+# server.py refuses to start on 0.0.0.0 unless MCP_AUTH_TOKENS and/or
+# MCP_ALLOWED_IPS is set. With MCP_ALLOWED_IPS behind the proxy, set
+# MCP_TRUSTED_PROXY_HOPS=1 and have the proxy set X-Forwarded-For.
+
+services:
+  data-api:
+    build: .
+    image: cityfinance-mcp:latest
+    command: ["uvicorn", "data_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    environment:
+      DATA_API_DOCS: "0"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mcp:
+    build: .
+    image: cityfinance-mcp:latest
+    command: ["python", "server.py"]
+    env_file: .env
+    environment:
+      CITYFINANCE_DATA_API_URL: http://data-api:8000
+      MCP_TRANSPORT: streamable-http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8765"
+    ports:
+      - "127.0.0.1:8765:8765"
+    depends_on:
+      data-api:
+        condition: service_healthy
+    restart: unless-stopped
