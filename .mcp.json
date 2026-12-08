@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cityfinance": {
+      "type": "stdio",
+      "command": ".venv/Scripts/python.exe",
+      "args": ["server.py"]
+    }
+  }
+}
